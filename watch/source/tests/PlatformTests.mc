@@ -36,7 +36,7 @@ function mapErrorByCode(logger as Test.Logger) as Boolean {
         [-2, Err.TIMEOUT], [-3, Err.TIMEOUT], [-300, Err.TIMEOUT],
         [-101, Err.BUSY],
         [-400, Err.BAD_RESPONSE], [-402, Err.BAD_RESPONSE], [-403, Err.BAD_RESPONSE],
-        [400, Err.BAD_REQUEST], [401, Err.BAD_KEY], [404, Err.NOT_FOUND], [429, Err.SLOW_DOWN],
+        [400, Err.BAD_REQUEST], [401, Err.BAD_KEY], [404, Err.UNKNOWN], [429, Err.SLOW_DOWN],
         [502, Err.HUE_ERROR], [503, Err.REAUTH], [504, Err.HUE_TIMEOUT],
         [-1, Err.UNKNOWN], [500, Err.UNKNOWN], [0, Err.UNKNOWN]
     ] as Array<Array<Number> >;
@@ -51,7 +51,8 @@ function mapErrorByCode(logger as Test.Logger) as Boolean {
 function mapErrorPrefersBodyErr(logger as Test.Logger) as Boolean {
     eq(HueClient.mapError(502, { "ok" => false, "err" => "reauth" }), Err.REAUTH);
     eq(HueClient.mapError(500, { "ok" => false, "err" => "bad_key" }), Err.BAD_KEY);
-    eq(HueClient.mapError(404, { "ok" => false, "err" => "bogus" }), Err.NOT_FOUND);
+    eq(HueClient.mapError(404, { "ok" => false, "err" => "bogus" }), Err.UNKNOWN);
+    eq(HueClient.mapError(404, { "ok" => false, "err" => "not_found" }), Err.NOT_FOUND);
     eq(HueClient.mapError(504, "not json"), Err.HUE_TIMEOUT);
     return true;
 }

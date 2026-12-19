@@ -193,6 +193,7 @@ class DimmerController {
         _needOn = !on;
         _cancelling = false;
         _anySent = false;
+        _noSensor = false;
         _err = null;
         _sched.reset(on ? b : 0);
         Store.updateRoom(_roomId, true, target);
@@ -294,6 +295,7 @@ class DimmerController {
             }
             if (_state != DimState.ENGAGED) {
                 _err = null;
+                _noSensor = false;
             }
         } else if (err == Err.BAD_KEY || err == Err.REAUTH || err == Err.NOT_FOUND) {
             abort(err);

@@ -130,7 +130,9 @@ class HueClient {
         switch (code) {
             case 400: return Err.BAD_REQUEST;
             case 401: return Err.BAD_KEY;
-            case 404: return Err.NOT_FOUND;
+            // A bare 404 (no relay body) means a wrong URL or an unreachable host,
+            // not a deleted room: only the relay's "not_found" drops the room.
+            case 404: return Err.UNKNOWN;
             case 429: return Err.SLOW_DOWN;
             case 502: return Err.HUE_ERROR;
             case 503: return Err.REAUTH;
