@@ -150,7 +150,8 @@ Dimmer can't be engaged there; UP/DOWN steps, menus and the network paths can.
 1. `scripts/ciq release` → `watch/bin/lumos-release.prg`.
 2. Connect the watch by USB. On Windows it appears in Explorer as an MTP
    device: open `Internal Storage\GARMIN\Apps`.
-3. Copy the file there from `\\wsl$\Ubuntu\home\<you>\code\lumos\watch\bin\`
+3. Or run `scripts/sideload` from WSL, which does steps 1–3 through the
+   Windows shell. Manually: copy the file there from `\\wsl$\Ubuntu\home\<you>\code\lumos\watch\bin\`
    and rename it `LUMOS.PRG` (keep the same name on every update so settings
    and calibration persist).
 4. Unplug. Open Lumos from the app list with the phone nearby and Garmin

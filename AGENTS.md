@@ -26,6 +26,7 @@ section you need, not the whole thing.
   `scripts/ciq test` (unit tests in the simulator; starts it if needed).
 - Simulator needs `libusb-1.0` on `LD_LIBRARY_PATH`; `scripts/ciq` adds
   `~/.local/lib/ciq` (extracted from the Ubuntu `libusb-1.0-0` deb).
+- Sideload to a USB-connected watch from WSL: `scripts/sideload` (Windows shell over MTP).
 - SDK samples to copy patterns from: `~/.Garmin/ConnectIQ/Sdks/*/samples`.
 
 ## Rules

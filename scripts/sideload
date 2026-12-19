@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Copy the release build onto a USB-connected Garmin watch from WSL, via the
+# Windows shell (the watch is an MTP device that WSL cannot mount).
+#   scripts/sideload            build release, then copy as GARMIN\Apps\LUMOS.PRG
+#   scripts/sideload --no-build copy the existing watch/bin/lumos-release.prg
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PRG="$ROOT/watch/bin/lumos-release.prg"
+[[ "${1:-}" == "--no-build" ]] || "$ROOT/scripts/ciq" release
+
+WIN_TEMP="$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')"
+STAGE="$(wslpath "$WIN_TEMP")/lumos"
+mkdir -p "$STAGE"
+cp "$PRG" "$STAGE/LUMOS.PRG"
+trap 'rm -rf "$STAGE"' EXIT
+
+cd /mnt/c
+powershell.exe -NoProfile -Command "
+\$ErrorActionPreference = 'Stop'
+\$s = New-Object -ComObject Shell.Application
+\$dev = \$s.Namespace(17).Items() | Where-Object { \$_.Type -eq 'Portable Device' } | Select-Object -First 1
+if (-not \$dev) { Write-Output 'No watch found: plug it in and check it shows in Explorer.'; exit 1 }
+\$storage = \$dev.GetFolder.Items() | Where-Object { \$_.Name -eq 'Internal Storage' }
+\$garmin = \$storage.GetFolder.Items() | Where-Object { \$_.Name -eq 'GARMIN' }
+\$apps = (\$garmin.GetFolder.Items() | Where-Object { \$_.Name -eq 'Apps' }).GetFolder
+# 0x14 = no progress UI, yes-to-all on overwrite (MTP may still ask once).
+\$apps.CopyHere('$WIN_TEMP\\lumos\\LUMOS.PRG', 0x14)
+Start-Sleep -Seconds 6
+\$f = \$apps.Items() | Where-Object { \$_.Name -eq 'LUMOS' }
+if (-not \$f) { Write-Output 'Copy failed.'; exit 1 }
+Write-Output ('Copied to ' + \$dev.Name + ': GARMIN\\Apps\\LUMOS.PRG (' + \$apps.GetDetailsOf(\$f, 2) + ')')
+"
