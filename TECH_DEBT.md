@@ -14,3 +14,7 @@ Shortcuts taken on purpose. Each entry says why and what would fix it.
 - `Nav.handleError(.., popFirst)` takes a manual pop count to unwind to the Dimmer; Nav does not track stack depth.
 - "Switch room" unwinds with two blind `popView` calls then `switchToView`; not verified on a device.
 - `AppVersion` string in strings.xml is bumped by hand.
+
+## Gesture engine
+
+- **Gesture test helpers ship in release builds.** `gSample`, `gEngine`, `gHold` and `SchedulerRig` in `GestureTests.mc` cannot carry `(:test)` (the compiler demands a Logger signature), so they compile into non-test builds. Fix: exclude the file via an annotation in the jungle.
