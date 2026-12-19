@@ -7,14 +7,25 @@ module Nav {
     function initialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var last = Store.getLastRoom();
         if (last != null && Store.getRoom(last) != null) {
-            return [new PlaceholderDimmerView(last), new PlaceholderDimmerDelegate(last)];
+            return dimmerOrCalibration(last);
         }
         return RoomsMenu.initialView();
     }
 
-    // Dimmer for a room. replace swaps the top view instead of pushing.
+    // Dimmer for a room (calibration first if the wrist was never
+    // calibrated). replace swaps the top view instead of pushing.
     function openDimmer(roomId as String, replace as Boolean) as Void {
-        show(new PlaceholderDimmerView(roomId), new PlaceholderDimmerDelegate(roomId), replace);
+        var v = dimmerOrCalibration(roomId);
+        show(v[0], v[1], replace);
+    }
+
+    function dimmerOrCalibration(roomId as String) as [WatchUi.Views, WatchUi.InputDelegates] {
+        if (!Store.isCalibrated()) {
+            var cal = new CalibrationView(roomId);
+            return [cal, new CalibrationDelegate(cal)] as [WatchUi.Views, WatchUi.InputDelegates];
+        }
+        var ctl = new DimmerController(roomId, new DimmerIo());
+        return [new DimmerView(ctl), new DimmerDelegate(ctl, roomId)] as [WatchUi.Views, WatchUi.InputDelegates];
     }
 
     // Rooms list (cache first, refreshed on open). replace swaps the top view.
@@ -32,8 +43,10 @@ module Nav {
         ActionsMenu.open(roomId);
     }
 
+    // From Actions: recalibrate, then pop back to Actions.
     function openCalibration() as Void {
-        show(new PlaceholderCalibrationView(), new PlaceholderCalibrationDelegate(), false);
+        var cal = new CalibrationView(null);
+        show(cal, new CalibrationDelegate(cal), false);
     }
 
     // A room was picked in the Rooms list.

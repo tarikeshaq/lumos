@@ -41,6 +41,27 @@ module Config {
     // Haptics
     const LIMIT_BUZZ_MIN_INTERVAL_MS = 1000;
 
+    // Dimmer screen
+    const CONFIRM_SHOW_MS = 1000;
+    const NAME_MAX_CHARS = 14;
+    // Engaged colour on MIP (non-AMOLED) devices; set false to use white if
+    // amber reads poorly there.
+    const AMBER_ON_MIP = true;
+    const COLOR_TRACK = 0x2A2A2A;
+    const COLOR_IDLE = 0xAAAAAA;
+    const COLOR_AMBER = 0xFFAA00;
+    const COLOR_GREEN = 0x33CC66;
+    const COLOR_RED = 0xFF3B30;
+    // Taps within this fraction of the radius from the centre engage/lock.
+    const TAP_CENTRE_FRAC = 0.6;
+    // Largest number font whose line height is at most this fraction of the
+    // screen. THAI_HOT is 0.46 D tall on the Fenix 8 screens; the line box
+    // is taller than the digits, so it fits the layout (unchecked on glass).
+    const NUMBER_MAX_HEIGHT_FRAC = 0.5;
+
+    // Calibration: how long each step records the smoothed gravity vector.
+    const CAL_RECORD_MS = 500;
+
     // Secrets come from watch/secrets/secrets.xml (gitignored).
     function relayUrl() as String {
         return WatchUi.loadResource(Rez.Strings.RelayUrl) as String;

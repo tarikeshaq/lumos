@@ -25,7 +25,6 @@ Shortcuts taken on purpose. Each entry says why and what would fix it.
   (spec open question 6).
 
 ## Platform layer (WP2/WP5)
-- Placeholders.mc holds stand-in Dimmer/calibration views; the Dimmer step deletes it and repoints `Nav`.
 - Actions "Warmth" sublabel (current preset) and "Calibrate wrist" sublabel (Left/Right) are omitted: neither value is stored.
 - Menu2 has no disabled items: "No rooms found"/"No scenes" use a `:none` id the delegate ignores.
 - Toggle, scene and warmth are optimistic (cache + toast + pop, then send); failures toast the error and revert only the toggle cache.
@@ -36,3 +35,11 @@ Shortcuts taken on purpose. Each entry says why and what would fix it.
 ## Gesture engine
 
 - **Gesture test helpers ship in release builds.** `gSample`, `gEngine`, `gHold` and `SchedulerRig` in `GestureTests.mc` cannot carry `(:test)` (the compiler demands a Logger signature), so they compile into non-test builds. Fix: exclude the file via an annotation in the jungle.
+
+## Dimmer
+
+- **Dimmer layout is unverified on glass.** FONT_NUMBER_THAI_HOT is 0.46 D tall (129 px on 280, 210 px on 454); it is used as the spec says, assuming the line box is taller than the digits. `Config.NUMBER_MAX_HEIGHT_FRAC` falls back to smaller number fonts if it is lowered. Needs a look on the simulator display/watch, along with the MIP amber (`Config.AMBER_ON_MIP`).
+- **No "Hold to lock" pulse.** The Locking state (arm still, about to lock) has no distinct status or pulse; lock fires the moment stillness is detected.
+- **Revert after a failed final send is instant**, not an animated arc sweep back.
+- **Dimmer test helpers ship in release builds** (`FakeIo`, `DimRig` in `DimmerTests.mc`), same cause as the gesture helpers above.
+- **`scripts/ciq test` takes about 2.5 minutes** (the compiler's `-t` build, with or without the Dimmer tests), longer than a default tool timeout; run it in the background.
