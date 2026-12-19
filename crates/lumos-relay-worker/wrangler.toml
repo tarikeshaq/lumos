@@ -1,0 +1,19 @@
+name = "lumos-relay"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-12-01"
+
+[build]
+command = "cargo install -q worker-build && worker-build --release"
+
+# Daily token refresh (spec: refresh when access expires within 48 h).
+[triggers]
+crons = ["0 4 * * *"]
+
+[[kv_namespaces]]
+binding = "LUMOS"
+# REPLACE with the id printed by `npx wrangler kv namespace create LUMOS`.
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets (set with `npx wrangler secret put <NAME>`, never in this file):
+#   HUE_CLIENT_ID, HUE_CLIENT_SECRET, DEVICE_KEY, SETUP_KEY
+#   HUE_APP_KEY (optional: skips application-key creation)

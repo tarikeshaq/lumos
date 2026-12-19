@@ -1,0 +1,21 @@
+[package]
+name = "lumos-relay-dev"
+description = "Native dev relay with an in-memory KV and a fake Hue"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+lumos-relay-core = { workspace = true, features = ["testing"] }
+anyhow = "1"
+serde_json = { workspace = true }
+clap = { version = "4", features = ["derive", "env"] }
+getrandom = "0.2"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["rt", "net", "macros"] }
+
+[lints]
+workspace = true
