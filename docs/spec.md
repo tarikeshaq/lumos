@@ -39,7 +39,14 @@ This spec stops short of code. It defines the architecture, every screen, the ge
 
 A command travels through five hops: watch app, Garmin Connect on the phone, the relay, the Hue cloud, and the Hue Bridge at home. The watch never talks to Hue directly.
 
-_(Diagram omitted; see the [source doc](https://claude.ai/artifact/MGDxdinVQoA7ubNA1Kcrdf).)_
+```mermaid
+flowchart LR
+    W[Watch app] -->|Bluetooth| P[Garmin Connect on phone]
+    P -->|HTTPS| R[Relay: Cloudflare Worker + KV]
+    R -->|HTTPS| H[Hue cloud]
+    H --> B[Hue Bridge]
+    B --> L[Lights]
+```
 
 Read it as a snake: down from the watch to the phone, across to the relay, up to the Hue cloud, across to the bridge, and down to the lights.
 
@@ -84,7 +91,14 @@ Read it as a snake: down from the watch to the phone, across to the relay, up to
 
 The app has five screens: Rooms, Dimmer, Actions, Scenes and Warmth. Dimmer is the only custom-drawn screen; the rest use the native `Menu2` so they inherit Garmin’s scrolling, touch and button behaviour.
 
-_(Diagram omitted; see the [source doc](https://claude.ai/artifact/MGDxdinVQoA7ubNA1Kcrdf).)_
+```mermaid
+flowchart LR
+    Rooms -->|select room| Dimmer
+    Dimmer -->|hold UP| Actions
+    Actions --> Scenes
+    Actions --> Warmth
+    Actions -->|Switch room| Rooms
+```
 
 The wireframes show layout only. On the watch the background is black, text is white, and the engaged arc is amber.
 

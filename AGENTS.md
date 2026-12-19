@@ -1,6 +1,6 @@
 # Lumos: agent briefing
 
-Gesture dimmer for Philips Hue on a Garmin Fenix 8 (Tarik's watch is the
+Gesture dimmer for Philips Hue on a Garmin Fenix 8 (default device: the
 **Fenix 8 Solar 51 mm, `fenix8solar51mm`: MIP, 280x280, touch**). The design
 spec is [docs/spec.md](docs/spec.md) and is the source of truth for screens,
 the gesture algorithm, the relay contract and acceptance tests. Read the

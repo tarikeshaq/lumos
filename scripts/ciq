@@ -4,7 +4,7 @@
 #   scripts/ciq test    [device]   build with (:test) code and run unit tests in the simulator
 #   scripts/ciq sim     [device]   build, start the simulator if needed, and run the app
 #   scripts/ciq release [device]   release .prg (no debug info) into watch/bin/
-# DEVICE defaults to fenix8solar51mm (Tarik's watch).
+# DEVICE defaults to fenix8solar51mm (the default device).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

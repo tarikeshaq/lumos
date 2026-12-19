@@ -12,7 +12,7 @@ crons = ["0 4 * * *"]
 
 [[kv_namespaces]]
 binding = "LUMOS"
-# Created with `npx wrangler kv namespace create LUMOS`.
+# Replace with your own namespace id (`npx wrangler kv namespace create LUMOS`).
 id = "9e2f70752b9e470186190f4c41a8447c"
 
 # Secrets (set with `npx wrangler secret put <NAME>`, never in this file):

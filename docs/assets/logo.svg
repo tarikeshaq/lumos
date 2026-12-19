@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Lumos logo">
+  <!-- watch face -->
+  <circle cx="128" cy="128" r="122" fill="#17171a" stroke="#4a4a50" stroke-width="6"/>
+  <!-- 270 degree brightness arc: track, then the filled part -->
+  <path d="M 62.95 193.05 A 92 92 0 1 1 193.05 193.05" fill="none" stroke="#3a3a40" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 62.95 193.05 A 92 92 0 1 1 202.4 73.9" fill="none" stroke="#FFAA00" stroke-width="16" stroke-linecap="round"/>
+  <!-- glow and bulb -->
+  <circle cx="128" cy="122" r="62" fill="#372c16"/>
+  <g stroke="#FFAA00" stroke-width="7" stroke-linecap="round">
+    <line x1="128" y1="62" x2="128" y2="74"/>
+    <line x1="86" y1="80" x2="94" y2="89"/>
+    <line x1="170" y1="80" x2="162" y2="89"/>
+    <line x1="68" y1="120" x2="80" y2="120"/>
+    <line x1="188" y1="120" x2="176" y2="120"/>
+  </g>
+  <path d="M 128 84 C 108 84 98 99 98 113 C 98 126 106 133 111 140 L 111 146 L 145 146 L 145 140 C 150 133 158 126 158 113 C 158 99 148 84 128 84 Z" fill="#FFD36B"/>
+  <rect x="112" y="150" width="32" height="8" rx="4" fill="#d6d6da"/>
+  <rect x="117" y="162" width="22" height="7" rx="3.5" fill="#b4b4ba"/>
+  <!-- cheeky face -->
+  <circle cx="119" cy="113" r="3.5" fill="#17171a"/>
+  <circle cx="137" cy="113" r="3.5" fill="#17171a"/>
+  <path d="M 120 124 Q 128 131 136 124" fill="none" stroke="#17171a" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
