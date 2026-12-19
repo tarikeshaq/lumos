@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Connect IQ helper for the watch app.
+#   scripts/ciq build   [device]   debug .prg into watch/bin/
+#   scripts/ciq test    [device]   build with (:test) code and run unit tests in the simulator
+#   scripts/ciq sim     [device]   build, start the simulator if needed, and run the app
+#   scripts/ciq release [device]   release .prg (no debug info) into watch/bin/
+# DEVICE defaults to fenix8solar51mm (Tarik's watch).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WATCH="$ROOT/watch"
+SDK="${CIQ_SDK:-$(ls -d "$HOME"/.Garmin/ConnectIQ/Sdks/connectiq-sdk-* | sort | tail -1)}"
+KEY="${CIQ_KEY:-$HOME/.ciq/keys/developer_key.der}"
+CMD="${1:-build}"
+DEVICE="${2:-${DEVICE:-fenix8solar51mm}}"
+OUT="$WATCH/bin"
+mkdir -p "$OUT"
+
+[[ -f "$WATCH/secrets/secrets.xml" ]] || cp "$WATCH/secrets/secrets.example.xml" "$WATCH/secrets/secrets.xml"
+
+monkeyc() { "$SDK/bin/monkeyc" -f "$WATCH/monkey.jungle" -y "$KEY" -d "$DEVICE" -l 3 -w "$@"; }
+
+# The simulator needs libusb; scripts/setup-sim installs it user-locally when apt is not an option.
+export LD_LIBRARY_PATH="$HOME/.local/lib/ciq${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+ensure_sim() {
+    if ! pgrep -f "$SDK/bin/simulator" >/dev/null; then
+        nohup "$SDK/bin/simulator" >/dev/null 2>&1 &
+        sleep 15
+    fi
+}
+
+case "$CMD" in
+    build)   monkeyc -o "$OUT/lumos.prg" ;;
+    release) monkeyc -r -o "$OUT/lumos-release.prg" ;;
+    test)
+        monkeyc -t -o "$OUT/lumos-test.prg"
+        ensure_sim
+        "$SDK/bin/monkeydo" "$OUT/lumos-test.prg" "$DEVICE" -t
+        ;;
+    sim)
+        monkeyc -o "$OUT/lumos.prg"
+        ensure_sim
+        "$SDK/bin/monkeydo" "$OUT/lumos.prg" "$DEVICE"
+        ;;
+    *) echo "usage: $0 build|test|sim|release [device]" >&2; exit 2 ;;
+esac

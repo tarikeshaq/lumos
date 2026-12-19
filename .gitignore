@@ -1,0 +1,19 @@
+# Rust
+/target/
+
+# Connect IQ
+/watch/bin/
+/watch/secrets/secrets.xml
+*.prg
+*.prg.debug.xml
+*.iq
+
+# Cloudflare
+.wrangler/
+.dev.vars
+node_modules/
+/crates/lumos-relay-worker/build/
+
+# Misc
+.env
+*.log

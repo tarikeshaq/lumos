@@ -1,0 +1,4 @@
+project.manifest = manifest.xml
+# secrets/ holds the relay URL and device key. secrets.xml is gitignored;
+# scripts/ciq creates it from secrets.example.xml on first build.
+base.resourcePath = resources;secrets
