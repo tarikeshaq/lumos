@@ -52,8 +52,10 @@ put placeholders and overwrite them after step 4.
 npx wrangler deploy
 ```
 
-The build runs `cargo install -q worker-build && worker-build --release`
-(on Debian/Ubuntu it needs `pkg-config` and `libssl-dev`). The
+The build runs `worker-build --release`. Install it once with
+`cargo install worker-build` (on Debian/Ubuntu it needs `pkg-config` and
+`libssl-dev`; without sudo, extract the `libssl-dev` deb and set
+`OPENSSL_DIR`/`OPENSSL_INCLUDE_DIR`/`OPENSSL_LIB_DIR`). The
 output shows the host, `https://lumos-relay.<account>.workers.dev`. The daily
 cron (`0 4 * * *`) is registered by the same deploy.
 
