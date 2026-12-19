@@ -1,27 +1,24 @@
 import Toybox.Application;
-import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
 class LumosApp extends Application.AppBase {
+    private var _hue as HueClient = new HueClient();
+
     function initialize() {
         AppBase.initialize();
     }
 
+    function hueClient() as HueClient {
+        return _hue;
+    }
+
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        return [new PlaceholderView()];
+        return Nav.initialView();
     }
 }
 
-class PlaceholderView extends WatchUi.View {
-    function initialize() {
-        View.initialize();
-    }
-
-    function onUpdate(dc as Graphics.Dc) as Void {
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_SMALL, "Lumos",
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    }
+// The shared relay client (one instance, so the one-in-flight rule holds).
+function hueClient() as HueClient {
+    return (Application.getApp() as LumosApp).hueClient();
 }
