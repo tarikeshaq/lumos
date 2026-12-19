@@ -22,7 +22,7 @@ module ActionsMenu {
         }
         menu.addItem(new WatchUi.MenuItem("Switch room", room != null ? room["n"] as String : null, :room, null));
         menu.addItem(new WatchUi.MenuItem("Sensitivity", SENS_NAMES[Store.getSens()], :sens, null));
-        menu.addItem(new WatchUi.MenuItem("Calibrate wrist", null, :calibrate, null));
+        menu.addItem(new WatchUi.MenuItem("Calibrate wrist", Store.isCalibrated() ? "Done" : "Not set", :calibrate, null));
         menu.addItem(new WatchUi.MenuItem("About", appVersion(), :about, null));
         WatchUi.pushView(menu, new ActionsDelegate(roomId), WatchUi.SLIDE_UP);
     }

@@ -153,22 +153,73 @@ function engineMovementResetsStillness(logger as Test.Logger) as Boolean {
     return wasStill && !afterMove && !notYet && e.isStill(t);
 }
 
+function gCal(hang as Array<Float>, level as Array<Float>) as CalResult {
+    return GestureEngine.calibrate(hang, level);
+}
+
 (:test)
 function calibrateRightAndLeftWrist(logger as Test.Logger) as Boolean {
-    var right = GestureEngine.calibrate([-1000.0, 0.0, 50.0] as Array<Float>, [0.0, 20.0, 1000.0] as Array<Float>);
-    var left = GestureEngine.calibrate([1000.0, 0.0, 50.0] as Array<Float>, [0.0, 20.0, 1000.0] as Array<Float>);
-    return right != null && left != null && right[0] == 0 && right[1] == 1 && left[0] == 0 && left[1] == -1;
+    var right = gCal([-1000.0, 0.0, 50.0] as Array<Float>, [0.0, 20.0, 1000.0] as Array<Float>);
+    var left = gCal([1000.0, 0.0, 50.0] as Array<Float>, [0.0, 20.0, 1000.0] as Array<Float>);
+    return right.ok() && left.ok() && right.axis == 0 && right.sign == 1 && left.axis == 0 && left.sign == -1;
 }
 
 (:test)
 function calibrateDetectsOtherAxis(logger as Test.Logger) as Boolean {
-    var r = GestureEngine.calibrate([100.0, -950.0, 0.0] as Array<Float>, [100.0, 20.0, 0.0] as Array<Float>);
-    return r != null && r[0] == 1 && r[1] == 1;
+    var r = gCal([100.0, -950.0, 0.0] as Array<Float>, [100.0, 20.0, 0.0] as Array<Float>);
+    return r.ok() && r.axis == 1 && r.sign == 1;
+}
+
+// Regression: the face axis (2) changes ~1000 mg between hanging and level,
+// as much as the forearm axis (0). The old "largest change" pick was a coin
+// toss; the axis must come from the hanging reading.
+(:test)
+function calibrateFaceAxisChangeDoesNotWin(logger as Test.Logger) as Boolean {
+    var r = gCal([-980.0, 60.0, 120.0] as Array<Float>, [40.0, 70.0, 995.0] as Array<Float>);
+    return r.ok() && r.axis == 0 && r.sign == 1;
 }
 
 (:test)
-function calibrateTryAgainWhenSmall(logger as Test.Logger) as Boolean {
-    return GestureEngine.calibrate([-300.0, 0.0, 900.0] as Array<Float>, [0.0, 0.0, 950.0] as Array<Float>) == null;
+function calibrateFaceAxisChangesMore(logger as Test.Logger) as Boolean {
+    // Forearm axis moves 760 mg, face axis 1100 mg.
+    var r = gCal([-760.0, 60.0, -100.0] as Array<Float>, [0.0, 70.0, 1000.0] as Array<Float>);
+    return r.ok() && r.axis == 0 && r.sign == 1;
+}
+
+(:test)
+function calibrateMirroredWrists(logger as Test.Logger) as Boolean {
+    var a = gCal([980.0, -60.0, -120.0] as Array<Float>, [-40.0, -70.0, 995.0] as Array<Float>);
+    var b = gCal([-60.0, 990.0, 100.0] as Array<Float>, [-70.0, 30.0, -990.0] as Array<Float>);
+    var c = gCal([60.0, -990.0, 100.0] as Array<Float>, [70.0, 30.0, 990.0] as Array<Float>);
+    return a.ok() && a.axis == 0 && a.sign == -1
+        && b.ok() && b.axis == 1 && b.sign == -1
+        && c.ok() && c.axis == 1 && c.sign == 1;
+}
+
+(:test)
+function calibrateRejectsArmAlreadyLevel(logger as Test.Logger) as Boolean {
+    // "Hang" reading taken with the forearm flat: gravity is on the face axis.
+    var r = gCal([0.0, 20.0, 1000.0] as Array<Float>, [0.0, 20.0, 1000.0] as Array<Float>);
+    return !r.ok() && r.error == CalErr.LEVEL_NOT_LEVEL;
+}
+
+(:test)
+function calibrateHangNotVertical(logger as Test.Logger) as Boolean {
+    var r = gCal([-600.0, 500.0, 400.0] as Array<Float>, [0.0, 0.0, 1000.0] as Array<Float>);
+    return !r.ok() && r.error == CalErr.HANG_NOT_VERTICAL;
+}
+
+(:test)
+function calibrateLevelNotLevel(logger as Test.Logger) as Boolean {
+    var r = gCal([-980.0, 0.0, 100.0] as Array<Float>, [-600.0, 0.0, 800.0] as Array<Float>);
+    return !r.ok() && r.error == CalErr.LEVEL_NOT_LEVEL;
+}
+
+(:test)
+function calibrateTooSmallChange(logger as Test.Logger) as Boolean {
+    // Passes both axis checks but moved only 301 mg overall.
+    var r = gCal([-700.0, 0.0, 0.0] as Array<Float>, [-399.0, 0.0, 0.0] as Array<Float>);
+    return !r.ok() && r.error == CalErr.TOO_SMALL;
 }
 
 // Scheduler fixture: records sends, owner completes them via onResult.

@@ -18,12 +18,54 @@ class Smoother {
         _seeded = true;
     }
 
+    function isEmpty() as Boolean {
+        return !_seeded;
+    }
+
     function value() as Array<Float> {
         return _v;
     }
 
     function magnitude() as Float {
         return Math.sqrt(_v[0] * _v[0] + _v[1] * _v[1] + _v[2] * _v[2]).toFloat();
+    }
+}
+
+// Why a calibration was rejected.
+module CalErr {
+    const OK = 0;
+    const HANG_NOT_VERTICAL = 1;
+    const LEVEL_NOT_LEVEL = 2;
+    const TOO_SMALL = 3;
+    const MOVED = 4;   // recording only; never returned by calibrate()
+
+    function message(err as Number) as String {
+        if (err == HANG_NOT_VERTICAL) {
+            return "Arm wasn't hanging straight";
+        } else if (err == LEVEL_NOT_LEVEL) {
+            return "Forearm wasn't level";
+        } else if (err == TOO_SMALL) {
+            return "Not enough movement";
+        } else if (err == MOVED) {
+            return "Moved too much";
+        }
+        return "";
+    }
+}
+
+class CalResult {
+    var axis as Number;
+    var sign as Number;
+    var error as Number;
+
+    function initialize(axis as Number, sign as Number, error as Number) {
+        self.axis = axis;
+        self.sign = sign;
+        self.error = error;
+    }
+
+    function ok() as Boolean {
+        return error == CalErr.OK;
     }
 }
 
@@ -53,22 +95,33 @@ class GestureEngine {
         _range = rangeDeg;
     }
 
-    // Axis with the largest change between hanging and level, signed so the
-    // hanging reading is negative. Null when the change is too small.
-    static function calibrate(hang as Array<Float>, level as Array<Float>) as [Number, Number] or Null {
+    // The forearm axis is the one carrying gravity while the arm hangs; its
+    // sign is chosen so the hanging reading is negative. The level step only
+    // validates (the face axis changes as much as the forearm axis between
+    // the steps, so "largest change" cannot pick the axis). Check
+    // CalResult.error for the reason when it is not ok.
+    static function calibrate(hang as Array<Float>, level as Array<Float>) as CalResult {
         var axis = 0;
-        var best = -1.0;
-        for (var i = 0; i < 3; i++) {
-            var d = (level[i] - hang[i]).abs();
-            if (d > best) {
-                best = d;
+        for (var i = 1; i < 3; i++) {
+            if (hang[i].abs() > hang[axis].abs()) {
                 axis = i;
             }
         }
-        if (best < Config.CALIBRATION_MIN_DELTA_MG) {
-            return null;
+        if (hang[axis].abs() < Config.CAL_HANG_MIN_MG) {
+            return new CalResult(axis, 0, CalErr.HANG_NOT_VERTICAL);
         }
-        return [axis, hang[axis] <= 0 ? 1 : -1] as [Number, Number];
+        if (level[axis].abs() > Config.CAL_LEVEL_MAX_MG) {
+            return new CalResult(axis, 0, CalErr.LEVEL_NOT_LEVEL);
+        }
+        var change = 0.0;
+        for (var i = 0; i < 3; i++) {
+            var d = (level[i] - hang[i]).abs();
+            change = d > change ? d : change;
+        }
+        if (change < Config.CALIBRATION_MIN_DELTA_MG) {
+            return new CalResult(axis, 0, CalErr.TOO_SMALL);
+        }
+        return new CalResult(axis, hang[axis] < 0 ? 1 : -1, CalErr.OK);
     }
 
     function engage(sample as Array<Number>, b0 as Number, nowMs as Number) as Void {

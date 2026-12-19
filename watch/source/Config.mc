@@ -28,6 +28,10 @@ module Config {
 
     // Calibration
     const CALIBRATION_MIN_DELTA_MG = 500.0;
+    // Arm hanging: the forearm axis must read at least this much gravity.
+    const CAL_HANG_MIN_MG = 700.0;
+    // Forearm level: the forearm axis must read at most this much.
+    const CAL_LEVEL_MAX_MG = 400.0;
 
     // Send scheduler
     const MIN_SEND_CHANGE = 3;
@@ -59,8 +63,12 @@ module Config {
     // is taller than the digits, so it fits the layout (unchecked on glass).
     const NUMBER_MAX_HEIGHT_FRAC = 0.5;
 
-    // Calibration: how long each step records the smoothed gravity vector.
-    const CAL_RECORD_MS = 500;
+    // Calibration: how long each step records (the first CAL_SETTLE_MS, the
+    // jolt of pressing START, are ignored), and the largest peak-to-peak
+    // swing on any axis allowed while recording.
+    const CAL_RECORD_MS = 1000;
+    const CAL_SETTLE_MS = 250;
+    const CAL_MOTION_MAX_MG = 250.0;
 
     // Secrets come from watch/secrets/secrets.xml (gitignored).
     function relayUrl() as String {

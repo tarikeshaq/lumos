@@ -31,6 +31,11 @@ module Haptics {
         ]);
     }
 
+    // A calibration recording finished.
+    function tick() as Void {
+        play([new Attention.VibeProfile(70, 80)]);
+    }
+
     function cancel() as Void {
         play([new Attention.VibeProfile(100, 150)]);
     }

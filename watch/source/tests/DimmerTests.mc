@@ -295,41 +295,141 @@ function dimmerStepSendsAndFatalErrorHandsOver(logger as Test.Logger) as Boolean
     return true;
 }
 
-(:test)
-function calibrationFlowTwoSteps(logger as Test.Logger) as Boolean {
-    var f = new CalibrationFlow();
-    f.begin();
+// Feeds one full recording of a constant (optionally jittering) sample.
+// Returns whether the recording finished on the last sample.
+function calRecord(f as CalibrationFlow, sample as Array<Number>, jitter as Number) as Boolean {
     var n = Config.CAL_RECORD_MS / Config.SAMPLE_INTERVAL_MS;
     var done = false;
     for (var i = 0; i < n; i++) {
-        done = f.addSample([-900, 0, 436] as Array<Number>);
+        var s = [sample[0] + (i % 2 == 0 ? jitter : -jitter), sample[1], sample[2]] as Array<Number>;
+        done = f.addSample(s);
     }
-    var step1 = done && f.result() == null && f.prompt().find("level") != null;
+    return done;
+}
+
+// Flow advanced to a given state with valid recordings.
+function calFlowAtLevel() as CalibrationFlow {
+    var f = new CalibrationFlow();
+    f.begin();   // intro -> step 1
+    f.begin();   // start recording
+    calRecord(f, [-980, 60, 120] as Array<Number>, 0);
+    return f;
+}
+
+(:test)
+function calibrationFlowHappyPath(logger as Test.Logger) as Boolean {
+    var f = new CalibrationFlow();
+    Test.assertMessage(f.state() == CalState.INTRO, "intro");
+    Test.assertMessage(!f.begin() && f.state() == CalState.HANG, "intro -> hang, no recording");
+    Test.assertMessage(f.begin() && f.isRecording(), "recording starts");
+    Test.assertMessage(calRecord(f, [-980, 60, 120] as Array<Number>, 0), "step 1 done");
+    Test.assertMessage(f.state() == CalState.LEVEL && f.step() == 1, "now level step");
+    Test.assertMessage(f.confirm() == null, "no confirm before verify");
     f.begin();
-    for (var i = 0; i < n; i++) {
-        done = f.addSample([0, 0, 1000] as Array<Number>);
-    }
+    Test.assertMessage(calRecord(f, [40, 70, 995] as Array<Number>, 0), "step 2 done");
     var res = f.result();
-    Test.assertMessage(step1, "check 1: step1");
-    Test.assertMessage(done, "check 2: done");
-    Test.assertMessage(res != null, "check 3: res != null");
-    Test.assertMessage(res != null && res[0] == 0 && res[1] == 1, "check 4: axis 0 sign 1");
+    Test.assertMessage(f.state() == CalState.VERIFY_OK, "verify");
+    Test.assertMessage(res != null && res.axis == 0 && res.sign == 1, "axis 0 sign 1");
+    Test.assertMessage(f.confirm() != null, "confirm available");
     return true;
 }
 
 (:test)
-function calibrationFlowTryAgainWhenNoChange(logger as Test.Logger) as Boolean {
+function calibrationFlowRejectsMotion(logger as Test.Logger) as Boolean {
     var f = new CalibrationFlow();
-    var n = Config.CAL_RECORD_MS / Config.SAMPLE_INTERVAL_MS;
-    for (var step = 0; step < 2; step++) {
-        f.begin();
-        for (var i = 0; i < n; i++) {
-            f.addSample([0, 0, 1000] as Array<Number>);
-        }
+    f.begin();
+    f.begin();
+    // +-150 mg jitter is a 300 mg swing, over the 250 mg band.
+    var done = calRecord(f, [-980, 60, 120] as Array<Number>, 150);
+    Test.assertMessage(done, "recording ended");
+    Test.assertMessage(f.state() == CalState.HANG && f.step() == 0, "still step 1");
+    Test.assertMessage(f.error() == CalErr.MOVED, "moved");
+    Test.assertMessage(f.body().find("Moved too much") != null, "body explains");
+    // A steady repeat succeeds and clears the error.
+    f.begin();
+    calRecord(f, [-980, 60, 120] as Array<Number>, 20);
+    Test.assertMessage(f.state() == CalState.LEVEL && f.error() == CalErr.OK, "repeat ok");
+    // Same on the level step: stays on step 2 with the hang kept.
+    f.begin();
+    calRecord(f, [40, 70, 995] as Array<Number>, 200);
+    Test.assertMessage(f.state() == CalState.LEVEL && f.step() == 1 && f.error() == CalErr.MOVED, "level moved");
+    return true;
+}
+
+(:test)
+function calibrationFlowFailureShowsReasonAndRestarts(logger as Test.Logger) as Boolean {
+    var f = calFlowAtLevel();
+    f.begin();
+    calRecord(f, [-600, 0, 800] as Array<Number>, 0);   // forearm not level
+    Test.assertMessage(f.state() == CalState.VERIFY_FAIL, "fail screen");
+    Test.assertMessage(f.error() == CalErr.LEVEL_NOT_LEVEL, "reason");
+    Test.assertMessage(f.body().find("level") != null, "body names the reason");
+    Test.assertMessage(f.result() == null && f.confirm() == null, "nothing to persist");
+    Test.assertMessage(!f.begin() && f.state() == CalState.HANG && f.step() == 0, "START restarts at step 1");
+    Test.assertMessage(f.error() == CalErr.OK, "error cleared");
+    return true;
+}
+
+(:test)
+function calibrationFlowFlatBothStepsFails(logger as Test.Logger) as Boolean {
+    var f = new CalibrationFlow();
+    f.begin();
+    f.begin();
+    calRecord(f, [-300, 0, 900] as Array<Number>, 0);
+    f.begin();
+    calRecord(f, [0, 0, 1000] as Array<Number>, 0);
+    return f.state() == CalState.VERIFY_FAIL && f.result() == null && f.error() == CalErr.LEVEL_NOT_LEVEL;
+}
+
+(:test)
+function calibrationFlowConfirmOnlyOnVerify(logger as Test.Logger) as Boolean {
+    var f = calFlowAtLevel();
+    Test.assertMessage(f.confirm() == null, "level step");
+    f.begin();
+    calRecord(f, [40, 70, 995] as Array<Number>, 0);
+    Test.assertMessage(f.confirm() != null, "verify ok");
+    f.redo();
+    Test.assertMessage(f.state() == CalState.HANG && f.result() == null && f.confirm() == null, "redo clears");
+    return true;
+}
+
+(:test)
+function calibrationFlowAbortReturnsToStep(logger as Test.Logger) as Boolean {
+    var f = calFlowAtLevel();
+    f.begin();
+    f.addSample([40, 70, 995] as Array<Number>);
+    f.abortRecording();
+    Test.assertMessage(f.state() == CalState.LEVEL && !f.isRecording(), "back to level step");
+    Test.assertMessage(f.begin() && f.isRecording(), "START works again");
+    return true;
+}
+
+(:test)
+function calibrationFlowLiveFillTracksArm(logger as Test.Logger) as Boolean {
+    var f = calFlowAtLevel();
+    f.begin();
+    calRecord(f, [40, 70, 995] as Array<Number>, 0);
+    for (var i = 0; i < 20; i++) {
+        f.addSample([-1000, 0, 0] as Array<Number>);
     }
-    Test.assertMessage(f.result() == null, "check 1: f.result() == null");
-    Test.assertMessage(f.prompt().find("Try again") != null, "check 2: f.prompt().find('Try again') != null");
-    Test.assertMessage(f.prompt().find("hang") != null, "check 3: f.prompt().find('hang') != null");
+    var hanging = f.liveFill();
+    for (var i = 0; i < 40; i++) {
+        f.addSample([0, 0, 1000] as Array<Number>);
+    }
+    var level = f.liveFill();
+    Test.assertMessage(hanging < 0.05, "empty when hanging");
+    Test.assertMessage(level > 0.95, "full when level");
+    return true;
+}
+
+(:test)
+function calibrationFlowProgress(logger as Test.Logger) as Boolean {
+    var f = new CalibrationFlow();
+    f.begin();
+    f.begin();
+    Test.assertMessage(f.progress() == 0.0, "starts at 0");
+    f.addSample([-980, 60, 120] as Array<Number>);
+    Test.assertMessage(f.progress() > 0.0 && f.progress() < 1.0, "partway");
     return true;
 }
 
