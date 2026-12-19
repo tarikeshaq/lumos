@@ -42,7 +42,7 @@ module MenuUtil {
     // "On · 62%" or "Off".
     function stateLabel(room as Dictionary) as String {
         if (room["on"] == true) {
-            return "On · " + (room["b"] as Number).toString() + "%";
+            return "On · " + Store.levelOf(room).toString() + "%";
         }
         return "Off";
     }

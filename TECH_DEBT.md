@@ -43,3 +43,4 @@ Shortcuts taken on purpose. Each entry says why and what would fix it.
 - **Revert after a failed final send is instant**, not an animated arc sweep back.
 - **Dimmer test helpers ship in release builds** (`FakeIo`, `DimRig` in `DimmerTests.mc`), same cause as the gesture helpers above.
 - **`scripts/ciq test` takes about 2.5 minutes** (the compiler's `-t` build, with or without the Dimmer tests), longer than a default tool timeout; run it in the background.
+- **Scheduler treats BUSY as a failure.** Engage is refused while a state command is in flight, but an Actions toggle during a final send's 1 s retry wait makes the retry fail with BUSY (display reverts). Fix: have `SendScheduler` treat BUSY as "not sent" and retry on the next poll.

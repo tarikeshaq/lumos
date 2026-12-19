@@ -39,6 +39,13 @@ class DimmerController {
     private var _lockedUntilMs as Number or Null = null;
     private var _confirmUntilMs as Number or Null = null;
     private var _err as Number or Null = null;  // last failure, shown in the status line
+    private var _flightLevel as Number = 0;
+    private var _anySent as Boolean = false;
+    private var _fatal as Boolean = false;      // full-screen error shown: no more traffic
+    private var _noSensor as Boolean = false;
+    private var _name as String = "";
+    private var _refetchAtMs as Number or Null = null;
+    private var _refetchTries as Number = 0;
     private var _drawnLevel as Number = -1;
     private var _drawnDot as Number = -1;
 
@@ -46,11 +53,15 @@ class DimmerController {
         _roomId = roomId;
         _io = io;
         _sched = new SendScheduler(method(:sendLevel));
+        _name = roomNameOf(roomId);
         _io.setHandlers(method(:tick), method(:onUiTimer));
     }
 
     // The view became visible: refresh the room (never blocks anything).
     function start() as Void {
+        if (_fatal) {
+            return;
+        }
         _io.fetchRoom(_roomId, method(:onRoom));
         _io.requestUpdate();
     }
@@ -74,19 +85,19 @@ class DimmerController {
     }
 
     function engage() as Void {
-        if (_state == DimState.ENGAGED || _sched.isBusy()) {
+        if (_fatal || _state == DimState.ENGAGED || _sched.isBusy() || _io.isStateBusy()) {
             return;
         }
         var sample = _io.readSample();
         if (sample == null) {
-            _err = Err.UNKNOWN;
+            _noSensor = true;
             _io.requestUpdate();
             return;
         }
         var now = _io.nowMs();
         var room = Store.getRoom(_roomId);
         _wasOn = roomOn(room);
-        _b0 = clampLevel(room != null ? room["b"] as Number : 50);
+        _b0 = clampLevel(Store.levelOf(room));
         var axis = Store.getAxis();
         var sign = Store.getSign();
         var e = new GestureEngine(axis != null ? axis : 0, sign != null ? sign : 1, Config.RANGE_DEG[Store.getSens()]);
@@ -96,6 +107,8 @@ class DimmerController {
         _sched.reset(_wasOn ? _b0 : 0);
         _needOn = !_wasOn;
         _cancelling = false;
+        _anySent = false;
+        _noSensor = false;
         _err = null;
         _lockedUntilMs = null;
         _confirmUntilMs = null;
@@ -103,7 +116,6 @@ class DimmerController {
         _state = DimState.ENGAGED;
         _io.haptic(Buzz.ENGAGE, now);
         _io.startSampleTimer();
-        _io.fetchRoom(_roomId, method(:onRoom));
         rearm(now);
         _io.requestUpdate();
     }
@@ -151,7 +163,12 @@ class DimmerController {
         _state = DimState.IDLE;
         _cancelling = true;
         _io.haptic(Buzz.CANCEL, now);
-        _sched.cancel(_b0, now);
+        if (_wasOn) {
+            _sched.cancel(_b0, now);
+        } else if (_anySent) {
+            // Turn the room back off even if the level already matches.
+            _sched.finish(0, now);
+        }
         rearm(now);
         _io.requestUpdate();
         return true;
@@ -159,13 +176,13 @@ class DimmerController {
 
     // UP/DOWN: step the level by delta and send. Idle only.
     function step(delta as Number) as Void {
-        if (_state != DimState.IDLE || _sched.isBusy() || _io.isStateBusy()) {
+        if (_fatal || _state != DimState.IDLE || _sched.isBusy() || _io.isStateBusy()) {
             return;
         }
         var now = _io.nowMs();
         var room = Store.getRoom(_roomId);
         var on = roomOn(room);
-        var b = clampLevel(room != null ? room["b"] as Number : 50);
+        var b = clampLevel(Store.levelOf(room));
         var target = on ? clampLevel(b + delta) : b;
         if ((!on && delta < 0) || (on && target == b)) {
             _io.haptic(Buzz.LIMIT, now);
@@ -175,6 +192,7 @@ class DimmerController {
         _b0 = b;
         _needOn = !on;
         _cancelling = false;
+        _anySent = false;
         _err = null;
         _sched.reset(on ? b : 0);
         Store.updateRoom(_roomId, true, target);
@@ -193,6 +211,13 @@ class DimmerController {
         var confirm = _confirmUntilMs;
         if (confirm != null && now >= confirm) {
             _confirmUntilMs = null;
+        }
+        var refetch = _refetchAtMs;
+        if (refetch != null && now >= refetch) {
+            _refetchAtMs = null;
+            if (!_fatal) {
+                _io.fetchRoom(_roomId, method(:onRoom));
+            }
         }
         _sched.poll(now);
         rearm(now);
@@ -214,26 +239,33 @@ class DimmerController {
         }
         body["tms"] = Config.TRANSITION_MS;
         _flightFinal = isFinal;
+        _flightLevel = level;
+        _anySent = true;
         _io.sendState(_roomId, body, method(:onSendResult));
     }
 
     function onSendResult(result as Dictionary or Null, err as Number) as Void {
         var now = _io.nowMs();
         var ok = err == Err.OK;
+        // Read the flight flags first: onResult may start the next send.
+        var wasOff = _flightOff;
+        var wasFinal = _flightFinal;
+        var level = _flightLevel;
+        if (err == Err.BAD_KEY || err == Err.REAUTH || err == Err.NOT_FOUND) {
+            abort(err);
+            return;
+        }
         _sched.onResult(ok, now);
         if (ok) {
             _err = null;
-            if (_flightOff) {
+            if (wasOff) {
                 Store.updateRoom(_roomId, false, null);
             } else {
                 _needOn = false;
-                Store.updateRoom(_roomId, true, _sched.lastAcked());
+                Store.updateRoom(_roomId, true, level);
             }
             _confirmUntilMs = now + Config.CONFIRM_SHOW_MS;
-        } else if (err == Err.BAD_KEY || err == Err.REAUTH || err == Err.NOT_FOUND) {
-            abort(err);
-            return;
-        } else if (err != Err.BUSY || _flightFinal) {
+        } else if (err != Err.BUSY || wasFinal) {
             _err = err;
         }
         if (_sched.finalFailed()) {
@@ -248,8 +280,17 @@ class DimmerController {
     // stale read cannot overwrite what the user is doing.
     function onRoom(result as Dictionary or Null, err as Number) as Void {
         if (err == Err.OK && result != null) {
-            if (_state == DimState.IDLE && !_sched.isBusy() && !_io.isStateBusy()) {
-                Store.updateRoom(_roomId, result["on"] as Boolean, result["b"] as Number);
+            if (_state == DimState.IDLE) {
+                if (!_sched.isBusy() && !_io.isStateBusy()) {
+                    var on = result["on"] == true ? true : false;
+                    Store.updateRoom(_roomId, on, Store.levelOf(result));
+                    _refetchTries = 0;
+                } else if (_refetchTries < 10) {
+                    // A command is running; look again once it has settled.
+                    _refetchTries++;
+                    _refetchAtMs = _io.nowMs() + 500;
+                    rearm(_io.nowMs());
+                }
             }
             if (_state != DimState.ENGAGED) {
                 _err = null;
@@ -273,8 +314,7 @@ class DimmerController {
     }
 
     function roomName() as String {
-        var room = Store.getRoom(_roomId);
-        return room != null ? room["n"] as String : "";
+        return _name;
     }
 
     // The level to show: the live gesture level while engaged, else the
@@ -284,8 +324,7 @@ class DimmerController {
         if (_state == DimState.ENGAGED && e != null) {
             return e.level();
         }
-        var room = Store.getRoom(_roomId);
-        return clampLevel(room != null ? room["b"] as Number : 50);
+        return clampLevel(Store.levelOf(Store.getRoom(_roomId)));
     }
 
     function displayOn() as Boolean {
@@ -297,7 +336,7 @@ class DimmerController {
     }
 
     function dot() as Number {
-        if (_err != null || _sched.syncState() == SyncState.FAILED) {
+        if (_err != null || _noSensor || _sched.syncState() == SyncState.FAILED) {
             return Dot.FAILED;
         }
         if (_sched.syncState() == SyncState.IN_FLIGHT) {
@@ -310,6 +349,9 @@ class DimmerController {
         var err = _err;
         if (err != null) {
             return Err.message(err);
+        }
+        if (_noSensor) {
+            return "No motion data";
         }
         if (_state == DimState.ENGAGED) {
             return "Raise or lower arm";
@@ -357,6 +399,8 @@ class DimmerController {
     private function abort(err as Number) as Void {
         _io.stopSampleTimer();
         _io.cancelUi();
+        _fatal = true;
+        _refetchAtMs = null;
         _state = DimState.IDLE;
         _sched.reset(_sched.lastAcked());
         _io.handleError(err, _roomId);
@@ -377,11 +421,20 @@ class DimmerController {
         if (wake != null && (next == null || wake < next)) {
             next = wake;
         }
+        var refetch = _refetchAtMs;
+        if (refetch != null && (next == null || refetch < next)) {
+            next = refetch;
+        }
         if (next == null) {
             _io.cancelUi();
         } else {
             _io.scheduleUi(next - now < 1 ? 1 : next - now);
         }
+    }
+
+    private function roomNameOf(id as String) as String {
+        var room = Store.getRoom(id);
+        return room != null ? room["n"] as String : "";
     }
 
     private function roomOn(room as Dictionary or Null) as Boolean {

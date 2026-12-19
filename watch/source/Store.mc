@@ -36,6 +36,18 @@ module Store {
         return null;
     }
 
+    // Brightness of a room dictionary as a Number; 50 when missing or odd.
+    function levelOf(room as Dictionary or Null) as Number {
+        var v = room != null ? room["b"] as Object or Null : null;
+        if (v instanceof Number) {
+            return v;
+        }
+        if (v instanceof Float || v instanceof Double) {
+            return v.toNumber();
+        }
+        return 50;
+    }
+
     // Updates the cached on/brightness of one room. A null argument leaves
     // that field unchanged. No-op when the room is not cached.
     function updateRoom(id as String, on as Boolean or Null, b as Number or Null) as Void {
@@ -138,6 +150,9 @@ module Store {
     }
 
     function setLastErr(code as Number) as Void {
+        if (getLastErr() == code) {
+            return;
+        }
         Application.Storage.setValue(KEY_LAST_ERR, code);
     }
 }

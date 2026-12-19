@@ -18,6 +18,11 @@ class CalibrationFlow {
     function initialize() {
     }
 
+    // The view went away mid-recording: drop it so START works again.
+    function abortRecording() as Void {
+        _recording = false;
+    }
+
     function isRecording() as Boolean {
         return _recording;
     }
@@ -111,6 +116,7 @@ class CalibrationView extends WatchUi.View {
 
     function onHide() as Void {
         stopTimer();
+        _flow.abortRecording();
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {

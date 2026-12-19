@@ -112,4 +112,45 @@ curl -s -H "$H" -X POST localhost:8787/v1/scenes/scene-living-relax/recall
 
 ## Watch app
 
-TODO
+Prerequisites already on this machine: Connect IQ SDK (via the SDK Manager),
+the Fenix 8 device files, and a developer key at
+`~/.ciq/keys/developer_key.der` (override with `CIQ_KEY`). The simulator needs
+`libusb-1.0`; `scripts/ciq` adds `~/.local/lib/ciq` to `LD_LIBRARY_PATH` for a
+copy extracted from the Ubuntu deb.
+
+### Point the app at the relay
+
+`watch/secrets/secrets.xml` is gitignored and created from
+`secrets.example.xml` on the first build. For the deployed relay, set:
+
+```xml
+<strings>
+    <string id="RelayUrl">https://lumos-relay.<account>.workers.dev</string>
+    <string id="DeviceKey"><DEVICE_KEY from step 2></string>
+</strings>
+```
+
+### Simulator
+
+```bash
+cargo run -p lumos-relay-dev &        # fake Hue on http://127.0.0.1:8787, key "dev"
+scripts/ciq sim                       # fenix8solar51mm by default
+scripts/ciq test                      # unit tests (~2.5 min compile)
+```
+
+The dev relay is plain HTTP, so untick **Settings → Use Device HTTPS
+Requirements** in the simulator (the real watch always needs HTTPS, which the
+Worker provides). The simulator has no accelerometer data by default, so the
+Dimmer can't be engaged there; UP/DOWN steps, menus and the network paths can.
+
+### Sideload onto the watch
+
+1. `scripts/ciq release` → `watch/bin/lumos-release.prg`.
+2. Connect the watch by USB. On Windows it appears in Explorer as an MTP
+   device: open `Internal Storage\GARMIN\Apps`.
+3. Copy the file there from `\\wsl$\Ubuntu\home\<you>\code\lumos\watch\bin\`
+   and rename it `LUMOS.PRG` (keep the same name on every update so settings
+   and calibration persist).
+4. Unplug. Open Lumos from the app list with the phone nearby and Garmin
+   Connect running; calibration runs on first launch.
+5. Optional: assign Lumos to a hot key in the watch's settings.

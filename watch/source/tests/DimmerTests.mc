@@ -5,7 +5,8 @@ import Toybox.Test;
 // stay pending until the test completes them with ack().
 class FakeIo extends DimmerIo {
     var now as Number = 0;
-    var sample as Array<Number> = gSample(0.0);
+    var sample as Array<Number> or Null = gSample(0.0);
+    var forceBusy as Boolean = false;
     var haptics as Array<Number> = [] as Array<Number>;
     var bodies as Array<Dictionary> = [] as Array<Dictionary>;
     var pending as Array<HueCallback> = [] as Array<HueCallback>;
@@ -47,7 +48,7 @@ class FakeIo extends DimmerIo {
     }
 
     function isStateBusy() as Boolean {
-        return pending.size() > 0;
+        return forceBusy || pending.size() > 0;
     }
 
     function sendState(roomId as String, body as Dictionary<Object, Object>, cb as HueCallback) as Void {
@@ -131,7 +132,7 @@ class DimRig {
 function dimmerEngageRaiseStillLocks(logger as Test.Logger) as Boolean {
     var r = new DimRig(true, 50);
     r.ctl.engage();
-    var engaged = r.ctl.isEngaged() && r.io.sampling && r.io.fetches == 1;
+    var engaged = r.ctl.isEngaged() && r.io.sampling && r.io.fetches == 0;
     r.hold(20.0, 800, Err.OK);   // raise: ~+33
     r.hold(20.0, 2000, Err.OK);  // hold still: locks after 1.2 s
     var level = r.ctl.displayLevel();
@@ -329,5 +330,94 @@ function calibrationFlowTryAgainWhenNoChange(logger as Test.Logger) as Boolean {
     Test.assertMessage(f.result() == null, "check 1: f.result() == null");
     Test.assertMessage(f.prompt().find("Try again") != null, "check 2: f.prompt().find('Try again') != null");
     Test.assertMessage(f.prompt().find("hang") != null, "check 3: f.prompt().find('hang') != null");
+    return true;
+}
+
+(:test)
+function dimmerOffRoomCancelTurnsBackOff(logger as Test.Logger) as Boolean {
+    var r = new DimRig(false, 40);
+    r.ctl.engage();
+    r.hold(0.0, 100, null);
+    r.io.ack(Err.OK);            // on:true, b:40 acknowledged
+    r.ctl.back();
+    var body = r.io.lastBody();
+    r.io.ack(Err.OK);
+    var room = Store.getRoom("r1");
+    Test.assertMessage(r.io.bodies.size() == 2, "two sends");
+    Test.assertMessage(dimHas(body, "on", false), "cancel sends on:false");
+    Test.assertMessage(room != null && dimHas(room, "on", false), "cache off again");
+    return true;
+}
+
+(:test)
+function dimmerFatalErrorLatches(logger as Test.Logger) as Boolean {
+    var r = new DimRig(true, 50);
+    r.ctl.step(Config.STEP);
+    r.io.ack(Err.BAD_KEY);
+    var fetches = r.io.fetches;
+    r.ctl.start();               // view shown again after BACK from the message
+    r.ctl.engage();
+    Test.assertMessage(r.io.fetches == fetches, "no refetch after fatal error");
+    Test.assertMessage(!r.ctl.isEngaged(), "no engage after fatal error");
+    return true;
+}
+
+(:test)
+function dimmerEngageRefusedWhileCommandInFlight(logger as Test.Logger) as Boolean {
+    var r = new DimRig(true, 50);
+    r.io.forceBusy = true;
+    r.ctl.engage();
+    Test.assertMessage(!r.ctl.isEngaged() && !r.io.sampling, "not engaged");
+    Test.assertMessage(r.io.bodies.size() == 0, "nothing sent");
+    r.io.forceBusy = false;
+    r.ctl.engage();
+    Test.assertMessage(r.ctl.isEngaged(), "engages once clear");
+    return true;
+}
+
+(:test)
+function dimmerRefetchesAfterCommandClears(logger as Test.Logger) as Boolean {
+    var r = new DimRig(true, 50);
+    r.io.forceBusy = true;
+    r.ctl.onRoom({ "on" => true, "b" => 30 }, Err.OK);   // stale: command running
+    Test.assertMessage(r.level() == 50, "stale read dropped");
+    Test.assertMessage(r.io.uiDelay == 500, "refetch scheduled");
+    r.io.forceBusy = false;
+    r.io.now += 500;
+    r.ctl.onUiTimer();
+    Test.assertMessage(r.io.fetches == 1, "refetched");
+    r.ctl.onRoom({ "on" => true, "b" => 30 }, Err.OK);
+    Test.assertMessage(r.level() == 30, "fresh read applied");
+    return true;
+}
+
+(:test)
+function dimmerHideKeepsCacheInSyncWithSentLevel(logger as Test.Logger) as Boolean {
+    var r = new DimRig(true, 50);
+    r.ctl.engage();
+    r.hold(20.0, 100, null);
+    var sent = r.io.lastBody()["b"] as Number;
+    r.ctl.hide();
+    r.io.ack(Err.OK);
+    Test.assertMessage(sent > 50 && r.level() == sent, "cache follows the level actually sent");
+    return true;
+}
+
+(:test)
+function dimmerNoSensorStatus(logger as Test.Logger) as Boolean {
+    var r = new DimRig(true, 50);
+    r.io.sample = null;
+    r.ctl.engage();
+    Test.assertMessage(!r.ctl.isEngaged(), "not engaged");
+    Test.assertMessage(r.ctl.statusText().equals("No motion data"), "status");
+    return true;
+}
+
+(:test)
+function levelOfGuardsOddValues(logger as Test.Logger) as Boolean {
+    Test.assertMessage(Store.levelOf({ "b" => 62.4 }) == 62, "float");
+    Test.assertMessage(Store.levelOf({ "b" => 70 }) == 70, "number");
+    Test.assertMessage(Store.levelOf({}) == 50, "missing");
+    Test.assertMessage(Store.levelOf(null) == 50, "null");
     return true;
 }
